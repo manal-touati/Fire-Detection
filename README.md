@@ -1,50 +1,89 @@
 # Détection de feux de forêt — étude de cas de Landiras
 
-**Projet pédagogique en Python** qui explore deux étapes complémentaires : détecter le feu et la fumée dans des images, puis représenter l'évolution d'un incendie à partir de données géographiques publiques. Le cas d'étude est l'incendie de Landiras, en Gironde, en 2022.
+**Projet pédagogique en Python** autour de l'incendie de Landiras, en Gironde, en 2022. Il explore deux questions : un modèle peut-il repérer le feu et la fumée dans des images, et comment représenter l'évolution d'un incendie à partir de cartes publiques ?
 
-## Présentation en bref
+> **À retenir :** ce projet démontre un pipeline et ses limites. Ce n'est ni un système d'alerte ni un outil de prévision opérationnelle.
 
-Le projet assemble des données d'images, des cartes de surfaces brûlées Copernicus et de la météo historique. Un détecteur YOLO11n a été entraîné sur un échantillon de D-Fire. En parallèle, des scripts produisent une référence géographique de Landiras et des scénarios exploratoires de surface brûlée. L'objectif est de montrer un pipeline reproductible et d'en discuter les limites, pas de fournir un outil d'alerte.
+## 1. Le problème et l'objectif
 
-## Démarche et résultats
+La détection visuelle et le suivi géographique reposent sur des données différentes. Le projet les réunit dans une même démarche : entraîner un détecteur feu/fumée, comparer les contours cartographiés de Landiras et illustrer des scénarios d'évolution.
 
-1. **Préparer les données** : constituer un échantillon D-Fire et récupérer les données cartographiques Copernicus et météo.
-2. **Détecter** : entraîner et évaluer YOLO11n sur des images de test séparées de l'entraînement.
-3. **Cartographier** : comparer les contours disponibles et illustrer des scénarios d'évolution à +1 h, +3 h et +6 h.
+## 2. Les données et la méthode
 
-Sur 320 images équilibrées du jeu de test D-Fire, le premier modèle obtient **40,7 % de précision**, **40,0 % de rappel**, **34,7 % de mAP50** et **15,5 % de mAP50–95**. Le rappel est de **26,3 % pour la fumée** et de **53,8 % pour le feu**.
+- **Images :** un échantillon du jeu D-Fire, séparé en entraînement, validation et test.
+- **Cartes :** produits Copernicus EMSR592 sur les surfaces brûlées à Landiras.
+- **Météo :** données historiques ERA5 utilisées comme contexte, pas comme entrée du calcul géométrique.
+
+Le pipeline suit trois étapes :
+
+1. Préparer les données et les contours de référence.
+2. Entraîner et évaluer le détecteur YOLO11n.
+3. Cartographier la progression observée et construire des scénarios exploratoires à +1 h, +3 h et +6 h.
+
+## 3. Résultats de détection
+
+Le premier modèle YOLO11n a été entraîné pendant cinq époques à 416 pixels, puis évalué sur **320 images équilibrées** du split test officiel D-Fire.
+
+| Résultat global | Score |
+|---|---:|
+| Précision | 40,7 % |
+| Rappel | 40,0 % |
+| mAP50 | 34,7 % |
+| mAP50–95 | 15,5 % |
 
 | Classe | Précision | Rappel | mAP50 | mAP50–95 |
 |---|---:|---:|---:|---:|
 | Fumée | 42,4 % | 26,3 % | 24,6 % | 11,5 % |
 | Feu | 39,1 % | 53,8 % | 44,8 % | 19,6 % |
 
-Ces résultats sont préliminaires : l'échantillon est petit et équilibré, les images ne sont pas géolocalisées sur Landiras, et le modèle n'a été entraîné que cinq époques. Les contours Copernicus sont espacés d'environ une journée. Les scénarios de propagation extrapolent cette progression et appliquent un tampon isotrope ; ils ne sont **ni validés aux horizons horaires, ni des prévisions opérationnelles**. La météo est fournie comme contexte et ne pilote pas la géométrie des scénarios.
+## 4. Les exemples visuels
 
-## Illustrations et résultats visuels
+Les deux images ci-dessous illustrent les types de scènes disponibles. Elles sont extraites de vidéos sous licence CC BY-SA 4.0 et **ne montrent pas Landiras**.
 
 | Incendie actif | Forêt après incendie |
 |---|---|
 | ![Incendie actif près de Monserrate](docs/images/incendie-actif.jpg) | ![Forêt après incendie dans le Pilat](docs/images/foret-apres-incendie.jpg) |
 | Extrait à 8 s de [Wildfire Near Monserrate](https://commons.wikimedia.org/wiki/File:Wildfire_Near_Monserrate.ogv), Peter Angritt (Mrtony77), **CC BY-SA 4.0**. | Extrait à 5 s de [Cimiers brûlés depuis le Pilat](https://commons.wikimedia.org/wiki/File:Cimiers_brules_depuis_Pilat.webm), JohnNewton8, **CC BY-SA 4.0**. |
 
-| Exemple de détection du modèle |
-|---|
-| ![Prédiction du modèle sur une image vidéo : fumée détectée, feu manqué](docs/images/detection-exemple-video.jpg) |
-| Sur l'image à 12,5 s de [Wildfire Near Monserrate](https://commons.wikimedia.org/wiki/File:Wildfire_Near_Monserrate.ogv), le modèle détecte « smoke » avec un score de 0,28 (seuil 0,25), mais ne détecte pas les flammes visibles. La boîte fumée est trop large : c'est un exemple des limites du détecteur, pas un résultat de test. Capture annotée à partir d'une vidéo de Peter Angritt (Mrtony77) ; adaptation partagée sous **CC BY-SA 4.0**. |
+Voici une inférence du modèle sur une image de la vidéo de Monserrate : il repère la fumée, mais manque les flammes visibles.
 
-| Progression cartographiée | Scénarios exploratoires |
+![Prédiction du modèle : fumée détectée, feu manqué](docs/images/detection-exemple-video.jpg)
+
+À 12,5 s, le score « smoke » est de **0,28** (seuil 0,25). La boîte de détection est trop large. C'est une démonstration sur une vidéo externe, **pas** un résultat de l'évaluation D-Fire. Capture annotée à partir de la vidéo de Peter Angritt (Mrtony77) ; adaptation partagée sous **CC BY-SA 4.0**.
+
+## 5. Progression cartographiée et scénarios
+
+Les surfaces cartographiées par Copernicus passent d'environ **5 788 ha** le 16 juillet à **6 721 ha** le 17 juillet, puis **8 098 ha** le 18 juillet 2022.
+
+| Progression observée | Scénarios exploratoires |
 |---|---|
-| ![Contours Copernicus et progression des surfaces brûlées à Landiras](docs/images/landiras-progression.png) | ![Comparaison du dernier contour observé avec les scénarios à plus 1, 3 et 6 heures](docs/images/landiras-scenarios.png) |
-| Surfaces estimées à partir des livraisons Copernicus EMSR592 du 16 au 18 juillet 2022. Crédit : **Copernicus Emergency Management Service (© European Union)**. | Extrapolation heuristique du dernier accroissement cartographié ; illustration pédagogique, pas une prévision validée. |
+| ![Contours Copernicus et progression des surfaces brûlées à Landiras](docs/images/landiras-progression.png) | ![Dernier contour observé et scénarios à plus 1, 3 et 6 heures](docs/images/landiras-scenarios.png) |
+| Produits Copernicus EMSR592. Crédit : **Copernicus Emergency Management Service (© European Union)**. | Extrapolation heuristique de la dernière progression cartographiée. |
 
-Les images de vidéos sont des illustrations sous licence CC BY-SA 4.0, et non des images de l'incendie de Landiras. L'exemple d'inférence sur vidéo est distinct de l'évaluation chiffrée sur D-Fire. Les cartes montrent séparément les données observées et les scénarios exploratoires.
+Les aires projetées sont d'environ **8 154 ha à +1 h**, **8 266 ha à +3 h** et **8 435 ha à +6 h**. Elles proviennent d'une extrapolation linéaire suivie d'un tampon isotrope ; la météo ne modifie pas la géométrie.
 
-Les sources, licences, métriques détaillées et limites sont décrites dans [`data/README.md`](./data/README.md).
+## 6. Limites et conclusion
 
-## Lancer le pipeline
+- Le test est petit et équilibré ; les scores ne représentent pas la performance en conditions réelles. Le rappel de la fumée est faible.
+- Sur l'exemple vidéo, le modèle manque le feu et localise mal la fumée.
+- Les cartes Copernicus sont espacées d'environ une journée : elles ne permettent pas de valider des scénarios horaires.
+- Les scénarios n'intègrent ni le vent, ni la pente, ni les combustibles. Ils ne sont pas des prévisions validées.
 
-Avec Python installé, depuis la racine du dépôt :
+**Conclusion :** le pipeline permet d'expérimenter la détection et la cartographie, mais il faudrait des données mieux adaptées et des observations plus fréquentes pour tirer des conclusions fiables.
+
+## 7. Explorer le dépôt
+
+- [`scripts/`](./scripts/) : préparation des données, entraînement, évaluation et cartographie.
+- [`tests/`](./tests/) : tests des scénarios et de l'alignement temporel.
+- [`docs/images/`](./docs/images/) : figures et illustrations affichées dans cette présentation.
+- [`data/README.md`](./data/README.md) : sources, licences, résultats détaillés et précautions d'interprétation.
+- [`fire_detection_yolo.ipynb`](./fire_detection_yolo.ipynb) : notebook de détection YOLO.
+- [`05_era5_and_integration.ipynb`](./05_era5_and_integration.ipynb) : notebook de contexte météo et d'intégration.
+
+<details>
+<summary>Reproduire le pipeline</summary>
+
+Depuis la racine du dépôt, avec Python installé :
 
 ```powershell
 python -m pip install -r requirements-data.txt
@@ -58,14 +97,6 @@ python scripts/train_detector.py --epochs 5 --imgsz 416
 python -m unittest discover -s tests -v
 ```
 
-Le téléchargement des données nécessite une connexion Internet. L'entraînement peut tourner sur CPU ou utiliser un GPU compatible. Les données téléchargées, les poids du modèle et les sorties générées sont conservés localement et ignorés par Git ; les résultats chiffrés du premier essai sont rapportés ci-dessus et détaillés dans [`data/README.md`](./data/README.md).
+Le téléchargement nécessite une connexion Internet. Les données, poids du modèle et sorties générées sont conservés localement et ignorés par Git.
 
-## Repères dans le dépôt
-
-- [`scripts/`](./scripts/) : téléchargement, préparation, entraînement, évaluation et cartographie.
-- [`tests/`](./tests/) : tests ciblés sur les scénarios et l'alignement temporel.
-- [`docs/images/`](./docs/images/) : images d'illustration et figures présentées ci-dessus.
-- [`data/README.md`](./data/README.md) : provenance, licences, résultats détaillés et précautions d'interprétation.
-- [`fire_detection_yolo.ipynb`](./fire_detection_yolo.ipynb) : notebook d'entraînement YOLO de référence.
-- [`05_era5_and_integration.ipynb`](./05_era5_and_integration.ipynb) : notebook de contexte météo et d'intégration.
-- [`Wildfire_Near_Monserrate.ogv`](./Wildfire_Near_Monserrate.ogv) et [`Cimiers_brules_depuis_Pilat.webm`](./Cimiers_brules_depuis_Pilat.webm) : vidéos d'illustration ; sources et crédits dans [`data/README.md`](./data/README.md).
+</details>
